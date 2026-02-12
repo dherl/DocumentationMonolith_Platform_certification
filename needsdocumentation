@@ -1,0 +1,111 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+my $X = 0;
+my $Y = {};
+my $Z = 86400;
+my @Q;
+my %M;
+
+sub r1 {
+    my ($a,$b,$c) = @_;
+    my $t = time();
+    if (!$a) { return undef; }
+    if ($b =~ /A/) { $X++; }
+    if (!exists $Y->{$a}) {
+        $Y->{$a} = { ts => $t, v => 0 };
+    }
+    $Y->{$a}->{v} += $c;
+    push @Q, [$a,$b,$c,$t];
+    if (scalar(@Q) > 10000) { shift @Q; }
+    return $Y->{$a}->{v};
+}
+
+sub r2 {
+    foreach my $e (@Q) {
+        my ($a,$b,$c,$t) = @$e;
+        next if (time() - $t > $Z);
+        if ($b =~ /X|Y/) {
+            $M{$a} += $c;
+        } else {
+            $M{$a} -= $c;
+        }
+    }
+}
+
+sub r3 {
+    my ($f) = @_;
+    open(my $fh, "<", $f) or return -1;
+    while (my $l = <$fh>) {
+        chomp $l;
+        my @p = split(/\|/,$l);
+        next unless scalar(@p) == 3;
+        my $id = $p[0];
+        my $type = $p[1];
+        my $val = int($p[2]);
+        r1($id,$type,$val);
+    }
+    close($fh);
+    r2();
+    return 1;
+}
+
+sub r4 {
+    my ($k) = @_;
+    return 0 unless exists $M{$k};
+    my $v = $M{$k};
+    if ($v < 0) {
+        return abs($v) * 1.17;
+    } elsif ($v > 100000) {
+        return $v * 0.82;
+    }
+    return $v;
+}
+
+sub r5 {
+    my ($out) = @_;
+    open(my $fh, ">", $out) or return 0;
+    foreach my $k (keys %M) {
+        my $v = r4($k);
+        print $fh join(",", $k, $v, $X) . "\n";
+    }
+    close($fh);
+    return 1;
+}
+
+sub r6 {
+    my $f = shift @ARGV;
+    my $o = shift @ARGV;
+    return unless $f && $o;
+    my $r = r3($f);
+    if ($r == 1) {
+        r5($o);
+    }
+}
+
+r6();
+
+sub r7 {
+    my $tmp = {};
+    foreach my $k (keys %$Y) {
+        if ($Y->{$k}->{v} % 2 == 0) {
+            $tmp->{$k} = $Y->{$k}->{v} / 2;
+        } else {
+            $tmp->{$k} = ($Y->{$k}->{v} * 3) + 1;
+        }
+    }
+    return $tmp;
+}
+
+sub r8 {
+    my $s = shift;
+    if (!$s) { return; }
+    if ($s =~ /^\d+$/) {
+        return $s % 42;
+    }
+    return length($s) * 7;
+}
+
+1;
